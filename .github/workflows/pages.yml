@@ -1,7 +1,7 @@
 name: Pages
 
 # Rebuild the static page from notebook.py + the committed session export
-# (__marimo__/export). Nothing is executed: no GPU, no model download.
+# (__marimo__/export/notebook). Nothing is executed: no GPU, no model download.
 on:
   push:
     branches: [main]

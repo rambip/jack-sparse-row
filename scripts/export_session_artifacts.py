@@ -16,7 +16,9 @@ kernel scratchpad, and writes a bundle to --out-dir:
                  (links left as ./@file/<len>-<name>)
   models.json    one `model-lifecycle` open notification per live widget, in
                  the format static HTML export embeds (window.__MARIMO_STATIC__)
-  files/         every referenced virtual file, named <len>-<name>
+  files/         every referenced virtual file, named by content hash
+                 (links rewritten to ./@file/<hash><ext>), so identical
+                 files are stored once and re-exports don't rename them
 
 Standard library only. Requires the notebook to be open (an active session).
 """
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import sys
@@ -169,7 +172,7 @@ def main() -> None:
     p.add_argument("--session", help="session id (default: the only active session)")
     p.add_argument("--session-path", default="__marimo__/session/notebook.py.json",
                    help="session JSON path on the server, relative to the kernel cwd")
-    p.add_argument("--out-dir", default="__marimo__/export")
+    p.add_argument("--out-dir", default="__marimo__/export/notebook")
     args = p.parse_args()
 
     base = args.url.rstrip("/")
@@ -188,8 +191,17 @@ def main() -> None:
     files.mkdir(parents=True, exist_ok=True)
     for stale in files.iterdir():
         stale.unlink()
+    renamed = {}
     for key, b64 in payload["files"].items():
-        (files / key).write_bytes(base64.b64decode(b64))
+        data = base64.b64decode(b64)
+        name = hashlib.sha256(data).hexdigest()[:32] + Path(key).suffix
+        (files / name).write_bytes(data)
+        renamed[f"./@file/{key}"] = f"./@file/{name}"
+
+    def rename(text: str) -> str:
+        for old, new in renamed.items():
+            text = text.replace(old, new)
+        return text
 
     session = payload["session"]
     by_id = {c["id"]: c for c in session["cells"]}
@@ -198,8 +210,8 @@ def main() -> None:
         if cid in by_id:
             by_id[cid]["outputs"] = [{"type": "data", "data": {info["mimetype"]: info["data"]}}]
             restored.append(info["name"])
-    (out / "session.json").write_text(json.dumps(session, indent=2))
-    (out / "models.json").write_text(json.dumps(payload["models"]))
+    (out / "session.json").write_text(rename(json.dumps(session, indent=2)))
+    (out / "models.json").write_text(rename(json.dumps(payload["models"])))
 
     print(f"{out}/: {len(payload['files'])} file(s), {len(payload['models'])} widget model(s), "
           f"{len(restored)} restored output(s): {', '.join(restored) or '-'}")

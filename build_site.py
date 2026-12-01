@@ -14,7 +14,7 @@ way `marimo export html` mounts it, with two differences:
     images and widget code lazily;
   * custom.css (the pirate theme) is appended to the head.
 
-Usage: uv run build_site.py [--bundle __marimo__/export] [--out site]
+Usage: uv run build_site.py [--bundle __marimo__/export/notebook] [--out site]
 """
 
 from __future__ import annotations
@@ -108,7 +108,7 @@ def build(notebook: Path, bundle: Path, out: Path) -> Path:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--notebook", type=Path, default=ROOT / "notebook.py")
-    p.add_argument("--bundle", type=Path, default=ROOT / "__marimo__" / "export")
+    p.add_argument("--bundle", type=Path, default=ROOT / "__marimo__" / "export" / "notebook")
     p.add_argument("--out", type=Path, default=ROOT / "site")
     args = p.parse_args()
     page = build(args.notebook, args.bundle, args.out)
